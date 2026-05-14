@@ -1,4 +1,56 @@
-.local/
+# Dependencies and build output
 node_modules/
+dist/
+coverage/
+
+# Local configuration and runtime state
+.env
+.env.*
+!.env.example
+.local/
+tmp/
+temp/
+logs/
+log/
+state/
+.openclaw/
+
+# Codex/OpenClaw local planning and machine instructions
+AGENTS.md
+docs/superpowers/
+
+# Logs and databases
+*.log
+*.pid
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+
+# Debug captures, QR codes, and screenshots
+*.har
+*.trace
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
+!docs/assets/
+!docs/assets/public-*.png
+!docs/assets/public-*.jpg
+!docs/assets/public-*.jpeg
+!docs/assets/public-*.webp
+screenshots/
+screenshot/
+debug/
+debug-screenshots/
+desktop-input-debug/
+
+# OS and editor noise
 .DS_Store
-.tmp-test-qr.png
+Thumbs.db
+.idea/
+.vscode/
