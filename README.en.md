@@ -147,13 +147,17 @@ Database location: `{state_root}/sqlite/bridge.db` (mode 0600, directory 0700).
 
 ## Requirements
 
-- Node.js 22+ (uses `node:sqlite`)
+- Node.js 22.13.0+ (uses `node:sqlite`)
 - Windows 10/11 for Codex Desktop automation
 - Installed and logged-in Codex Desktop, or Codex CLI
 - A WeChat client that can confirm QR login, or existing WeChat/OpenClaw state
 - Dedicated, isolated Codex workspace directory
 
 ## Quick Start
+
+For a first install, you can use the published [v0.4.0 release](https://github.com/leilong611-ai/weixin-codex-bridge/releases/tag/v0.4.0). To use that version, run `git checkout v0.4.0` after the `cd` command below.
+
+Windows supports Codex Desktop automation or Codex CLI. On macOS and Linux, use Codex CLI. Before starting the bridge, prepare a dedicated workspace and complete the configuration and read-only preflight below.
 
 ```bash
 git clone https://github.com/leilong611-ai/weixin-codex-bridge.git
