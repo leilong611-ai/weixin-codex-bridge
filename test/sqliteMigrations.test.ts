@@ -18,6 +18,8 @@ describe("sqliteMigrations", () => {
     dbPath = path.join(root, "test.db");
     db = new DatabaseSync(dbPath);
     db.exec("PRAGMA journal_mode = WAL");
+    // Match the file-backed store's WAL durability settings.
+    db.exec("PRAGMA synchronous = NORMAL");
   });
 
   afterEach(() => {
@@ -35,8 +37,10 @@ describe("sqliteMigrations", () => {
     expect(getSchemaVersion(db)).toBe(4);
   });
 
-  it("is idempotent — running twice does not re-apply", () => {
+  it("does not re-apply migrations after reopening the database", () => {
     runMigrations(db);
+    db.close();
+    db = new DatabaseSync(dbPath);
     const result = runMigrations(db);
     expect(result.applied).toEqual([]);
     expect(result.fromVersion).toBe(4);
