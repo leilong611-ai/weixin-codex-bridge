@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BridgeConfig } from "../src/config.js";
@@ -368,20 +369,32 @@ describe("SqliteStore", () => {
     expect(store.loadSyncBuf(TEST_ACCOUNT_KEY)).toBe("cursor-dup");
   });
 
-  it("persistFetchedBatch: cursor not saved if transaction rolls back on error", () => {
-    // This test verifies that a broken message causes rollback
-    // We'll close the db to simulate a failure
-    store.close();
+  it("persistFetchedBatch rolls back inserted messages when the cursor write fails", () => {
+    store.saveSyncBuf(TEST_ACCOUNT_KEY, "previous-cursor");
+    const db = new DatabaseSync(store.dbPath);
+    try {
+      db.exec(`CREATE TRIGGER reject_cursor BEFORE UPDATE ON runtime_metadata
+        WHEN NEW.value = 'fail-cursor'
+        BEGIN SELECT RAISE(ABORT, 'cursor write rejected'); END`);
+    } finally {
+      db.close();
+    }
 
-    expect(() => {
-      store.persistFetchedBatch({
-        accountKey: TEST_ACCOUNT_KEY,
-        nextCursor: "fail-cursor",
-        messages: [
-          { messageUid: "fail:1", peerId: "u1", rawJson: "{}", text: "fail" },
-        ],
-      });
-    }).toThrow();
+    const batch = {
+      accountKey: TEST_ACCOUNT_KEY,
+      nextCursor: "fail-cursor",
+      messages: [{
+        messageUid: "retry:1", peerId: "u1", peerHash: "ph1", rawJson: "{}",
+        text: "retry", payloadJson: "", payloadVersion: null
+      }]
+    };
+    expect(() => store.persistFetchedBatch(batch)).toThrow("cursor write rejected");
+    expect(store.loadSyncBuf(TEST_ACCOUNT_KEY)).toBe("previous-cursor");
+    expect(store.listRecentMessages(TEST_ACCOUNT_KEY, 10)).toHaveLength(0);
+
+    expect(store.persistFetchedBatch({ ...batch, nextCursor: "retry-cursor" }))
+      .toEqual({ inserted: 1, skipped: 0, cursorUpdated: true });
+    expect(store.loadSyncBuf(TEST_ACCOUNT_KEY)).toBe("retry-cursor");
   });
 
   // ---- Privacy: payload scrubbing ----
