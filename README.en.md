@@ -1,22 +1,135 @@
 # Weixin Codex Bridge
 
-**Security-first, local-first WeChat bridge for Codex.**
+**Send a task from a WeChat DM. Get the reply from Codex on your computer in the same chat.**
+
+[Quick start](#quick-start) · [FAQ](#faq) · [中文](./README.md) · [Releases](https://github.com/leilong611-ai/weixin-codex-bridge/releases)
+
+> **Example** — “Read the demo README. What command starts the app? Leave the files unchanged.”
+>
+> With a README that names `python3 demo.py`, you might see “Run `python3 demo.py` in the project directory.”
+
+Your computer must stay online with the bridge running. The bridge accepts authorized **private text messages** and keeps conversations separate. Windows supports Codex Desktop or CLI. macOS and Linux use CLI.
+
+**Try a disposable repository first.** A prompt asking for no edits is not an access control. Messages and replies pass through WeChat and the configured Codex service. Keep secrets out of both. This is an independent community project.
 
 [![ci](https://github.com/leilong611-ai/weixin-codex-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/leilong611-ai/weixin-codex-bridge/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/leilong611-ai/weixin-codex-bridge?style=social)](https://github.com/leilong611-ai/weixin-codex-bridge/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-A focused bridge that connects WeChat messages to local Codex while preserving allowlists, session isolation, a workspace sandbox, and a recoverable SQLite inbox.
-
-`Default-deny` · `Session isolation` · `Sandboxed execution` · `Durable recovery`
-
 ![Weixin Codex Bridge: secure, local, auditable](./docs/assets/public-weixin-codex-bridge-hero.png)
 
-`WeChat → Authorization → Durable Inbox → Codex → WeChat`
+## Requirements
 
-Chinese version: [README.md](./README.md)
+- Node.js 22.13.0+ (uses `node:sqlite`)
+- Windows 10/11 for Codex Desktop automation
+- Installed and logged-in Codex Desktop, or Codex CLI
+- A WeChat client that can confirm QR login, or existing WeChat/OpenClaw state
+- Dedicated, isolated Codex workspace directory
 
----
+## Quick Start
+
+For a first install, you can use the published [v0.4.0 release](https://github.com/leilong611-ai/weixin-codex-bridge/releases/tag/v0.4.0). To use that version, run `git checkout v0.4.0` after the `cd` command below.
+
+Windows supports Codex Desktop automation or Codex CLI. On macOS and Linux, use Codex CLI. Before starting the bridge, prepare a dedicated workspace and complete the configuration and read-only preflight below.
+
+```bash
+git clone https://github.com/leilong611-ai/weixin-codex-bridge.git
+cd weixin-codex-bridge
+npm ci
+npm run build
+npm run login
+npm run accounts
+```
+
+`npm run login` renders the WeChat QR code directly in the terminal. The QR payload is never written to a file or log; each account credential file is written by atomic replacement in the private local state directory. Existing OpenClaw WeChat accounts remain readable without migration.
+
+Common CLI commands:
+
+| Action | Command |
+|---|---|
+| QR login | `npm run login` |
+| List accounts and sources | `npm run accounts` |
+| Read-only preflight | `npm run doctor` |
+| Start the bridge | `npm start` |
+| Remove a bridge-managed account | `npm run logout -- <account-id>` |
+| Print version or help | `node dist/cli.js version` / `node dist/cli.js help` |
+
+**Note:** The project does not read `.env` automatically. Export variables via shell or process manager.
+
+### Minimal Security Configuration (Linux / macOS)
+
+Replace the example sender ID and both paths. Use a dedicated Git repository under the sandbox root.
+
+```bash
+export CODEX_WEIXIN_DELIVERY_MODE=codex-cli
+export CODEX_WEIXIN_OWNER_PEER_IDS=wxid_example_owner
+export CODEX_WEIXIN_DEFAULT_DENY=true
+export CODEX_WEIXIN_CWD=/absolute/path/to/sandbox/project
+export CODEX_WEIXIN_SANDBOX_ROOT=/absolute/path/to/sandbox
+export CODEX_WEIXIN_EXECUTION_MODE=restricted
+export CODEX_WEIXIN_ALLOW_FULL_AUTO=false
+export CODEX_WEIXIN_ALLOW_SKIP_GIT_CHECK=false
+export CODEX_WEIXIN_CONSOLE_ENABLED=false
+export CODEX_WEIXIN_LOG_LEVEL=minimal
+export CODEX_WEIXIN_TRANSCRIPT_ENABLED=false
+export CODEX_WEIXIN_STORE_FULL_PROMPTS=false
+export CODEX_WEIXIN_DATA_RETENTION_DAYS=7
+```
+
+**Windows PowerShell** — Set the same variables in your current shell. For example, use `$env:CODEX_WEIXIN_DELIVERY_MODE = "codex-cli"` for CLI or `"desktop-ui"` for Desktop. Use absolute Windows paths.
+
+```powershell
+$env:CODEX_WEIXIN_DELIVERY_MODE = "codex-cli"
+$env:CODEX_WEIXIN_OWNER_PEER_IDS = "wxid_example_owner"
+$env:CODEX_WEIXIN_DEFAULT_DENY = "true"
+$env:CODEX_WEIXIN_SANDBOX_ROOT = "C:\DemoSandbox"
+$env:CODEX_WEIXIN_CWD = "C:\DemoSandbox\project"
+$env:CODEX_WEIXIN_EXECUTION_MODE = "restricted"
+```
+
+### Start the Bridge
+
+After exporting the security configuration, run the read-only preflight:
+
+```bash
+npm run doctor
+```
+
+It checks Node.js, Codex/Weixin state paths, workspace sandboxing, role allowlists, execution mode, and privacy defaults. It never prints tokens, peer IDs, or QR data. Incomplete configuration produces actionable output and a non-zero exit status.
+
+If you already have an OpenClaw WeChat login, skip `npm run login` and point `OPENCLAW_STATE_DIR` at the state root containing `openclaw-weixin/accounts.json`.
+
+Windows users can run the read-only preflight:
+
+```bash
+npm run doctor
+npm run setup-check
+```
+
+macOS/Linux currently support the `codex-cli` path only, not Windows Desktop UI automation. Contributors can run a sanitized local validation that creates only a temporary workspace, placeholder account state, and fake Codex command; it does not connect to Weixin or execute Codex:
+
+```bash
+npm run build
+npm run validate:cli-only
+```
+
+Real operation still requires an installed Codex CLI, an isolated workspace, and one usable WeChat login.
+
+Once configuration and login state are ready:
+
+```bash
+npm start
+```
+
+## FAQ
+
+**How do I try this without connecting WeChat?** After installing dependencies and building, run `npm run validate:cli-only` on macOS or Linux. It uses a temporary workspace and a fake Codex command. It does not test real delivery.
+
+**How do I verify the first reply?** In a separate demo Git repository, write a README containing a made-up project name. From an authorized DM, ask Codex to report that name without editing files. Compare the reply with the README and check the working tree.
+
+**Why does the bridge ignore my message?** Keep the host awake. Check the selected account with `npm run accounts`, confirm the sender has the owner or allowed role and rerun `npm run doctor` in the same shell. Keep default deny enabled. Group chats and attachments are outside the current scope.
+
+**Why did my settings disappear?** Shell exports only apply to that session and its children. Supply the same variables to the process that starts the bridge. Never post login codes, IDs or logs in a public issue.
 
 ## What problem does it solve?
 
@@ -144,95 +257,6 @@ Database location: `{state_root}/sqlite/bridge.db` (mode 0600, directory 0700).
 | allowed | Normal messages to own session only, public status/help commands |
 | readonly | Public status / help commands — never triggers Codex execution |
 | unknown | Rejected with generic refusal — no information leakage |
-
-## Requirements
-
-- Node.js 22.13.0+ (uses `node:sqlite`)
-- Windows 10/11 for Codex Desktop automation
-- Installed and logged-in Codex Desktop, or Codex CLI
-- A WeChat client that can confirm QR login, or existing WeChat/OpenClaw state
-- Dedicated, isolated Codex workspace directory
-
-## Quick Start
-
-For a first install, you can use the published [v0.4.0 release](https://github.com/leilong611-ai/weixin-codex-bridge/releases/tag/v0.4.0). To use that version, run `git checkout v0.4.0` after the `cd` command below.
-
-Windows supports Codex Desktop automation or Codex CLI. On macOS and Linux, use Codex CLI. Before starting the bridge, prepare a dedicated workspace and complete the configuration and read-only preflight below.
-
-```bash
-git clone https://github.com/leilong611-ai/weixin-codex-bridge.git
-cd weixin-codex-bridge
-npm ci
-npm run build
-npm run login
-npm run accounts
-```
-
-`npm run login` renders the WeChat QR code directly in the terminal. The QR payload is never written to a file or log; each account credential file is written by atomic replacement in the private local state directory. Existing OpenClaw WeChat accounts remain readable without migration.
-
-Common CLI commands:
-
-| Action | Command |
-|---|---|
-| QR login | `npm run login` |
-| List accounts and sources | `npm run accounts` |
-| Read-only preflight | `npm run doctor` |
-| Start the bridge | `npm start` |
-| Remove a bridge-managed account | `npm run logout -- <account-id>` |
-| Print version or help | `node dist/cli.js version` / `node dist/cli.js help` |
-
-**Note:** The project does not read `.env` automatically. Export variables via shell or process manager.
-
-### Minimal Security Configuration (Linux / macOS)
-
-```bash
-export CODEX_WEIXIN_OWNER_PEER_IDS=wxid_example_owner
-export CODEX_WEIXIN_DEFAULT_DENY=true
-export CODEX_WEIXIN_CWD=/absolute/path/to/sandbox/project
-export CODEX_WEIXIN_SANDBOX_ROOT=/absolute/path/to/sandbox
-export CODEX_WEIXIN_EXECUTION_MODE=restricted
-export CODEX_WEIXIN_ALLOW_FULL_AUTO=false
-export CODEX_WEIXIN_ALLOW_SKIP_GIT_CHECK=false
-export CODEX_WEIXIN_CONSOLE_ENABLED=false
-export CODEX_WEIXIN_LOG_LEVEL=minimal
-export CODEX_WEIXIN_TRANSCRIPT_ENABLED=false
-export CODEX_WEIXIN_STORE_FULL_PROMPTS=false
-export CODEX_WEIXIN_DATA_RETENTION_DAYS=7
-```
-
-### Start the Bridge
-
-After exporting the security configuration, run the read-only preflight:
-
-```bash
-npm run doctor
-```
-
-It checks Node.js, Codex/Weixin state paths, workspace sandboxing, role allowlists, execution mode, and privacy defaults. It never prints tokens, peer IDs, or QR data. Incomplete configuration produces actionable output and a non-zero exit status.
-
-If you already have an OpenClaw WeChat login, skip `npm run login` and point `OPENCLAW_STATE_DIR` at the state root containing `openclaw-weixin/accounts.json`.
-
-Windows users can run the read-only preflight:
-
-```bash
-npm run doctor
-npm run setup-check
-```
-
-macOS/Linux currently support the `codex-cli` path only, not Windows Desktop UI automation. Contributors can run a sanitized local validation that creates only a temporary workspace, placeholder account state, and fake Codex command; it does not connect to Weixin or execute Codex:
-
-```bash
-npm run build
-npm run validate:cli-only
-```
-
-Real operation still requires an installed Codex CLI, an isolated workspace, and one usable WeChat login.
-
-Once configuration and login state are ready:
-
-```bash
-npm start
-```
 
 ## Tests
 
