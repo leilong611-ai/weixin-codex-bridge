@@ -1,24 +1,148 @@
 # Weixin Codex Bridge
 
-**Security-first, local-first WeChat bridge for Codex.**
+**在微信私聊里发任务，让电脑上的 Codex 处理，回到同一个聊天窗口看结果。**
 
-把微信消息安全地连接到本地 Codex，同时保留白名单、会话隔离、Workspace 沙箱和可恢复 SQLite 消息队列。
+[快速开始](#快速开始) · [常见问题](#常见问题) · [English](./README.en.md) · [版本记录](https://github.com/leilong611-ai/weixin-codex-bridge/releases)
 
-`Default-deny` · `Session isolation` · `Sandboxed execution` · `Durable recovery`
+> **示例对话** · 你发「读一下演示项目的 README，告诉我怎么启动，不要修改文件。」
+>
+> 假设文档写的是 `python3 demo.py`，你可能收到「在项目目录运行 `python3 demo.py`。」
 
-![Weixin Codex Bridge：安全、本地、可审计](./docs/assets/public-weixin-codex-bridge-hero.png)
+电脑需要保持联网并运行桥接器。只接收获准的**私聊文本**，不同会话分开处理。Windows 支持 Codex Desktop 或 CLI，macOS 和 Linux 使用 CLI。
+
+**第一次请用可丢弃的演示仓库。** 提示词里的「不要修改」不能代替权限控制。消息和回复会经过微信及配置的 Codex 服务，请勿发送机密内容。本项目由社区独立维护。
 
 [![ci](https://github.com/leilong611-ai/weixin-codex-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/leilong611-ai/weixin-codex-bridge/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/leilong611-ai/weixin-codex-bridge?style=social)](https://github.com/leilong611-ai/weixin-codex-bridge/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-`WeChat → Authorization → Durable Inbox → Codex → WeChat`
+![Weixin Codex Bridge：安全、本地、可审计](./docs/assets/public-weixin-codex-bridge-hero.png)
 
-English: [README.en.md](./README.en.md)
+## 环境要求
 
-> **重要说明：** 微信消息属于外部不可信输入。项目默认拒绝未授权用户，默认关闭高权限 Codex 参数和本地控制台。但使用者仍需为 Codex 配置独立工作目录，并理解本地自动执行带来的风险。
+- Node.js 22.13.0+
+- Windows 10/11：使用 Codex Desktop 自动化
+- 已安装并登录 Codex Desktop，或已安装 Codex CLI
+- 可扫码确认登录的微信客户端；也兼容已有微信/OpenClaw 登录态
+- 一个专用、隔离的 Codex workspace
 
----
+## 快速开始
+
+初次安装可选择已发布的 [v0.4.0](https://github.com/leilong611-ai/weixin-codex-bridge/releases/tag/v0.4.0)。如需固定版本，在下方 `cd` 之后执行 `git checkout v0.4.0`。
+
+Windows 可用 Codex Desktop 自动化或 Codex CLI。macOS 和 Linux 使用 Codex CLI。启动前先准备一个独立工作目录，并完成下方的配置和只读预检。
+
+```bash
+git clone https://github.com/leilong611-ai/weixin-codex-bridge.git
+cd weixin-codex-bridge
+npm ci
+npm run build
+npm run login
+npm run accounts
+```
+
+`npm run login` 直接在终端显示微信二维码。二维码内容不会写入文件或日志；每个账号凭据文件会以原子替换方式写入本机私有状态目录。已有 OpenClaw 微信账号仍可直接读取，无需迁移。
+
+常用 CLI：
+
+| 操作 | 命令 |
+|---|---|
+| 二维码登录 | `npm run login` |
+| 列出账号及来源 | `npm run accounts` |
+| 只读预检 | `npm run doctor` |
+| 启动桥接器 | `npm start` |
+| 删除本项目管理的账号 | `npm run logout -- <account-id>` |
+| 查看版本或帮助 | `node dist/cli.js version` / `node dist/cli.js help` |
+
+复制配置（注意：项目不会自动读取 `.env`，需要通过 shell 或进程管理器导出环境变量）：
+
+```bash
+cp .env.example .env.local
+# 然后导出环境变量或通过进程管理器注入
+```
+
+### 最小安全配置
+
+请替换示例发信人 ID 和两个路径，工作目录应是沙箱根目录内的独立 Git 仓库。
+
+```bash
+export CODEX_WEIXIN_DELIVERY_MODE=codex-cli
+export CODEX_WEIXIN_OWNER_PEER_IDS=wxid_example_owner
+export CODEX_WEIXIN_DEFAULT_DENY=true
+
+# Codex 工作目录（必须隔离）
+export CODEX_WEIXIN_CWD=/absolute/path/to/sandbox/project
+export CODEX_WEIXIN_SANDBOX_ROOT=/absolute/path/to/sandbox
+
+# 执行模式
+export CODEX_WEIXIN_EXECUTION_MODE=restricted
+export CODEX_WEIXIN_ALLOW_FULL_AUTO=false
+export CODEX_WEIXIN_ALLOW_SKIP_GIT_CHECK=false
+
+# 控制台（默认关闭）
+export CODEX_WEIXIN_CONSOLE_ENABLED=false
+
+# 隐私
+export CODEX_WEIXIN_LOG_LEVEL=minimal
+export CODEX_WEIXIN_TRANSCRIPT_ENABLED=false
+export CODEX_WEIXIN_STORE_FULL_PROMPTS=false
+export CODEX_WEIXIN_DATA_RETENTION_DAYS=7
+```
+
+**Windows PowerShell** · 在当前终端设置上面的同名变量。例如 CLI 模式用 `$env:CODEX_WEIXIN_DELIVERY_MODE = "codex-cli"`，Desktop 模式用 `"desktop-ui"`，工作目录和沙箱请填 Windows 绝对路径。
+
+```powershell
+$env:CODEX_WEIXIN_DELIVERY_MODE = "codex-cli"
+$env:CODEX_WEIXIN_OWNER_PEER_IDS = "wxid_example_owner"
+$env:CODEX_WEIXIN_DEFAULT_DENY = "true"
+$env:CODEX_WEIXIN_SANDBOX_ROOT = "C:\DemoSandbox"
+$env:CODEX_WEIXIN_CWD = "C:\DemoSandbox\project"
+$env:CODEX_WEIXIN_EXECUTION_MODE = "restricted"
+```
+
+### 启动
+
+安全配置导出后运行只读预检：
+
+```bash
+npm run doctor
+```
+
+它会检查 Node.js、Codex/微信状态路径、Workspace 沙箱、角色白名单、执行模式和隐私默认值，不会输出 token、peer ID 或 QR 数据。配置未就绪时以非零状态退出并给出修复建议。
+
+如果你已有 OpenClaw 微信登录态，可以不运行 `npm run login`，只需让 `OPENCLAW_STATE_DIR` 指向包含 `openclaw-weixin/accounts.json` 的状态目录。
+
+Windows 用户可先运行只读预检：
+
+```bash
+npm run doctor
+npm run setup-check
+```
+
+macOS/Linux 当前仅支持 `codex-cli` 路径，不支持 Windows Desktop UI 自动化。贡献者可运行完全脱敏的本地验证；它只创建临时 workspace、占位账号状态和假 Codex 命令，不连接微信、不执行 Codex：
+
+```bash
+npm run build
+npm run validate:cli-only
+```
+
+真实运行时仍需要已安装的 Codex CLI、隔离 workspace 和一个可用的微信登录态。
+
+配置与登录态就绪后启动桥接器：
+
+```bash
+npm start
+```
+
+## 常见问题
+
+**不连接微信，能先试吗？** macOS 或 Linux 完成依赖安装和构建后，可以先运行 `npm run validate:cli-only`。它使用临时目录和模拟 Codex 命令，只验证本地 CLI 流程。
+
+**怎样确认第一条消息跑通了？** 在独立的演示 Git 仓库里，给 README 写一个虚构的项目名。用已授权的微信私聊发送「只读 README，告诉我项目名，不修改文件」。核对回复和文档，再检查工作区有没有意外改动。
+
+**扫码成功，为什么发消息没有回复？** 确认电脑没有休眠、桥接进程正在运行。用 `npm run accounts` 核对登录账号，确认发信人具备 owner 或 allowed 角色，并在同一终端重新运行 `npm run doctor`。保留默认拒绝设置。群聊和附件暂不支持。
+
+**换个终端，配置怎么失效了？** 环境变量只对当前终端及其子进程生效。请在启动桥接器的进程中提供同一组配置。公开反馈时请勿贴出二维码、账号标识或原始日志。
 
 ## 项目解决什么问题
 
@@ -154,109 +278,6 @@ SQLite 数据库默认保存在配置的本地状态目录。
 | allowed | 只能向自己的会话发送普通消息 |
 | readonly | 只能查看允许公开的只读状态 |
 | unknown | 默认拒绝 |
-
-## 环境要求
-
-- Node.js 22.13.0+
-- Windows 10/11：使用 Codex Desktop 自动化
-- 已安装并登录 Codex Desktop，或已安装 Codex CLI
-- 可扫码确认登录的微信客户端；也兼容已有微信/OpenClaw 登录态
-- 一个专用、隔离的 Codex workspace
-
-## 快速开始
-
-初次安装可选择已发布的 [v0.4.0](https://github.com/leilong611-ai/weixin-codex-bridge/releases/tag/v0.4.0)。如需固定版本，在下方 `cd` 之后执行 `git checkout v0.4.0`。
-
-Windows 可用 Codex Desktop 自动化或 Codex CLI。macOS 和 Linux 使用 Codex CLI。启动前先准备一个独立工作目录，并完成下方的配置和只读预检。
-
-```bash
-git clone https://github.com/leilong611-ai/weixin-codex-bridge.git
-cd weixin-codex-bridge
-npm ci
-npm run build
-npm run login
-npm run accounts
-```
-
-`npm run login` 直接在终端显示微信二维码。二维码内容不会写入文件或日志；每个账号凭据文件会以原子替换方式写入本机私有状态目录。已有 OpenClaw 微信账号仍可直接读取，无需迁移。
-
-常用 CLI：
-
-| 操作 | 命令 |
-|---|---|
-| 二维码登录 | `npm run login` |
-| 列出账号及来源 | `npm run accounts` |
-| 只读预检 | `npm run doctor` |
-| 启动桥接器 | `npm start` |
-| 删除本项目管理的账号 | `npm run logout -- <account-id>` |
-| 查看版本或帮助 | `node dist/cli.js version` / `node dist/cli.js help` |
-
-复制配置（注意：项目不会自动读取 `.env`，需要通过 shell 或进程管理器导出环境变量）：
-
-```bash
-cp .env.example .env.local
-# 然后导出环境变量或通过进程管理器注入
-```
-
-### 最小安全配置
-
-```bash
-# 微信管理员（至少设置一个）
-export CODEX_WEIXIN_OWNER_PEER_IDS=wxid_example_owner
-export CODEX_WEIXIN_DEFAULT_DENY=true
-
-# Codex 工作目录（必须隔离）
-export CODEX_WEIXIN_CWD=/absolute/path/to/sandbox/project
-export CODEX_WEIXIN_SANDBOX_ROOT=/absolute/path/to/sandbox
-
-# 执行模式
-export CODEX_WEIXIN_EXECUTION_MODE=restricted
-export CODEX_WEIXIN_ALLOW_FULL_AUTO=false
-export CODEX_WEIXIN_ALLOW_SKIP_GIT_CHECK=false
-
-# 控制台（默认关闭）
-export CODEX_WEIXIN_CONSOLE_ENABLED=false
-
-# 隐私
-export CODEX_WEIXIN_LOG_LEVEL=minimal
-export CODEX_WEIXIN_TRANSCRIPT_ENABLED=false
-export CODEX_WEIXIN_STORE_FULL_PROMPTS=false
-export CODEX_WEIXIN_DATA_RETENTION_DAYS=7
-```
-
-### 启动
-
-安全配置导出后运行只读预检：
-
-```bash
-npm run doctor
-```
-
-它会检查 Node.js、Codex/微信状态路径、Workspace 沙箱、角色白名单、执行模式和隐私默认值，不会输出 token、peer ID 或 QR 数据。配置未就绪时以非零状态退出并给出修复建议。
-
-如果你已有 OpenClaw 微信登录态，可以不运行 `npm run login`，只需让 `OPENCLAW_STATE_DIR` 指向包含 `openclaw-weixin/accounts.json` 的状态目录。
-
-Windows 用户可先运行只读预检：
-
-```bash
-npm run doctor
-npm run setup-check
-```
-
-macOS/Linux 当前仅支持 `codex-cli` 路径，不支持 Windows Desktop UI 自动化。贡献者可运行完全脱敏的本地验证；它只创建临时 workspace、占位账号状态和假 Codex 命令，不连接微信、不执行 Codex：
-
-```bash
-npm run build
-npm run validate:cli-only
-```
-
-真实运行时仍需要已安装的 Codex CLI、隔离 workspace 和一个可用的微信登录态。
-
-配置与登录态就绪后启动桥接器：
-
-```bash
-npm start
-```
 
 ## 测试
 
