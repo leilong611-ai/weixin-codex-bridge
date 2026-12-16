@@ -253,7 +253,24 @@ describe("validateWorkspace", () => {
 });
 
 function makeWorkspaceTestRoot(testId: string): string {
-  // ponytail: process.cwd() is safe on GitHub's Windows runner; use a configurable non-forbidden root if local Windows checkout paths need support.
-  const base = process.platform === "win32" ? process.cwd() : os.tmpdir();
-  return path.join(base, `.workspace-security-${testId}`);
+  // process.cwd() is safe on GitHub's Windows runner. On POSIX, prefer a temp
+  // root outside the home directory because workspace validation forbids $HOME.
+  const home = fs.realpathSync(os.homedir());
+  const homePrefix = home.endsWith(path.sep) ? home : `${home}${path.sep}`;
+  const candidates =
+    process.platform === "win32"
+      ? [process.cwd()]
+      : ["/tmp", "/var/tmp", os.tmpdir(), process.cwd()];
+  for (const candidate of candidates) {
+    try {
+      const resolved = fs.realpathSync(candidate);
+      if (resolved === home || resolved.startsWith(homePrefix)) {
+        continue;
+      }
+      return path.join(resolved, `.workspace-security-${testId}`);
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  throw new Error("No usable temporary directory outside the home directory");
 }
