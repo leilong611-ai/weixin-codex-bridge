@@ -69,7 +69,7 @@
     "pack:verify": "node scripts/verify-pack.mjs"
   },
   "dependencies": {
-    "acpx": "0.23.0",
+    "acpx": "0.27.1",
     "qrcode-terminal": "0.12.0"
   },
   "devDependencies": {
