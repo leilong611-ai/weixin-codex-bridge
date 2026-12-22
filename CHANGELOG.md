@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.4.1 — 2026-12-22
+
+### Added
+
+- Bilingual first-run guidance and a WeChat FAQ in the READMEs (#51).
+- Documented release methods and platform choices for first-time setup (#46).
+
+### Fixed
+
+- Aligned the declared Node.js minimum version with doctor checks (#41).
+
+### Changed
+
+- Upgraded the runtime dependency acpx from 0.3.1 to 0.23.0 (#50).
+- Updated GitHub Actions: actions/checkout v7 and actions/setup-node v7 (#5, #6).
+- Bumped development dependencies: vitest 4.1.10 → 5.1.2 (#44, #49) and @types/node 26.1.2 → 26.6.12 (#29, #39, #42, #48, #52).
+- Hardened the workspaceSecurity tests to use a temporary root outside `$HOME` (#53).
+
 ## v0.4.0 — 2026-08-13
 
 ### Added
